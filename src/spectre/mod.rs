@@ -40,10 +40,11 @@ impl std::string::ToString for AlgorithmVersion {
     }
 }
 #[repr(u32)]
-#[derive(FromPrimitive, Clone, Copy, PartialEq)]
+#[derive(FromPrimitive, Clone, Copy, PartialEq, Default)]
 pub enum ResultType {
     /** 16: pg^VMAUBk5x3p%HP%i4= */
     TemplateMaximum = spectrebind::SpectreResultTemplateMaximum,
+    #[default]
     /** 17: BiroYena8:Kixa */
     TemplateLong = spectrebind::SpectreResultTemplateLong,
     /** 18: BirSuj0- */
@@ -392,6 +393,24 @@ impl User {
             *s
         }
     }
+
+    pub fn delete_site(&mut self, site_name: &String) -> bool {
+        let mut deleted = false;
+        
+        for i in 0..self.sites_count {
+            unsafe {
+                let site = self.sites.wrapping_add(i as usize);
+                if (*site).get_name() == *site_name {
+                    let c_site_name = std::ffi::CString::new(site_name.as_str()).unwrap();
+                    deleted = spectrebind::spectre_marshal_delete_site(self, c_site_name.as_ptr());
+                    break;
+                }
+            }
+        }
+        deleted
+    }
+
+
     pub fn has_site(&self, site_name: &String) -> bool {
         for s in self.get_sites() {
             unsafe {

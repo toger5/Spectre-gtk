@@ -91,6 +91,31 @@ impl PasswordWindow {
                 println!("search-changed: {}",&site_name);
                 None
             });
+            let self_c = self_clone.clone();
+            list_box.connect_local("site-deleted", false, move |args|{
+                let self_ = imp::PasswordWindow::from_instance(&self_c);
+                let site = args[1].get::<GSite>().unwrap();
+                let site_name = site.name();
+
+                {
+                    let mut user_c = self_.user.clone();
+                    let mut user_c_borrow = user_c.borrow_mut();
+                    let user = user_c_borrow.as_mut().unwrap();
+
+                    
+                    // Delete the site
+                    if user.delete_site(&site_name) {
+                        // Save changes to file
+                        match spectre::marshal_write_to_file(spectre::MarshalFormat::flat, *user) {
+                            Ok(_) => println!("Successfully deleted site and saved changes"),
+                            Err(e) => println!("Error saving changes: {}", e),
+                        }
+                    }
+                }
+
+                self_c.fill_site_list();
+                None
+            });
         }));
     }
 
