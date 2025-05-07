@@ -133,19 +133,30 @@ mod imp {
                 let self_ = PasswordListBox::from_instance(&obj);
                 crate::ui::password_window::helper::copy_to_clipboard_with_notification(&copy_button, &self_.site.borrow().as_ref().unwrap().get_password(*self_.user_key.borrow().as_ref().unwrap()));
             }));
+
             hbox_bottom.append(&copy_button);
 
             // Add delete button
-            let delete_button = gtk::Button::with_label("Delete");
-            delete_button.set_valign(gtk::Align::End);
+            let delete_button = gtk::Button::with_label("");
+            delete_button.set_halign(gtk::Align::End);
+            delete_button.set_valign(gtk::Align::Start);
+            delete_button.set_size_request(25, 25);
+            delete_button.set_icon_name("user-trash-symbolic");
+            delete_button.add_css_class("circular");
             delete_button.add_css_class("destructive-action");
+            delete_button.set_css_classes(&["circular", "destructive-action", "floating"]);
+            delete_button.set_margin_top(5);
+            delete_button.set_margin_end(5);
+            // delete_button.set_can_target(false);
+            // delete_button.set_can_focus(false);
+            
             delete_button.connect_clicked(glib::clone!(@weak obj => move |_| {
                 let self_ = imp::PasswordListBox::from_instance(&obj);
                 // Emit a signal to refresh the site list
                 obj.emit_by_name::<()>("site-deleted", &[&self_.site.borrow().as_ref().unwrap()]);
                 
             }));
-            hbox_bottom.append(&delete_button);
+            hbox_top.append(&delete_button);
             
             // Add UI objects to fields
             *self.password_version_button.borrow_mut() = Some(password_version_button);
