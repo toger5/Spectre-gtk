@@ -95,6 +95,34 @@ impl PasswordWindow {
                 println!("search-changed: {}",&site_name);
                 None
             });
+            let self_c = self_clone.clone();
+            list_box.connect_local("site-deleted", false, move |args|{
+                let self_ = imp::PasswordWindow::from_instance(&self_c);
+                let window = self_.list_view.root().unwrap().downcast::<gtk::Window>().ok().unwrap();
+                let site = args[1].get::<GSite>().unwrap();
+                let site_name = site.name().clone();
+                let user_clone = self_.user.clone();
+                let ui = self_c.clone();
+                
+                PasswordWindow::show_accept_delete_site_dialog(&window, &site.name(), move || {
+                    {
+                        let mut user_c_borrow = user_clone.borrow_mut();
+                        let user = user_c_borrow.as_mut().unwrap();
+                        
+                        // Delete the site
+                        if user.delete_site(&site_name) {
+                            // Save changes to file
+                            match spectre::marshal_write_to_file(spectre::MarshalFormat::flat, *user) {
+                                Ok(_) => println!("Successfully deleted site and saved changes"),
+                                Err(e) => println!("Error saving changes: {}", e),
+                            }
+                        }
+                    }
+                    ui.fill_site_list();
+                });
+
+                None
+            });
         }));
     }
 
@@ -185,9 +213,8 @@ impl PasswordWindow {
             });
         }
     }
-    // fn show_accept_new_site_dialog(){}
+    
     fn show_accept_new_site_dialog<F: Fn() + 'static>(win: &gtk::Window, site_name: &String, accepted: F) {
-        // let self_ = &imp::PasswordWindow::from_instance(self);
         let dialog = gtk::MessageDialog::new(
             Some(win),
             gtk::DialogFlags::MODAL,
@@ -206,6 +233,27 @@ impl PasswordWindow {
                 }
                 gtk::ResponseType::No => dialog.close(),
                 default => println!("Message Dialog dismissed"),
+            };
+        });
+        dialog.show();
+    }
+    fn show_accept_delete_site_dialog<F: Fn() + 'static>(win: &gtk::Window, site_name: &String, accepted: F) {
+        let dialog = gtk::MessageDialog::new(
+            Some(win),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Question,
+            gtk::ButtonsType::YesNo,
+            format!("Delete {}?", site_name).as_str()
+        );
+        dialog.set_default_response(gtk::ResponseType::No);
+        dialog.connect_response(move |dialog, response| {
+            match response {
+                gtk::ResponseType::Yes => {
+                    dialog.close();
+                    accepted();
+                }
+                gtk::ResponseType::No => dialog.close(),
+                default => println!("Delete message dismissed"),
             };
         });
         dialog.show();
