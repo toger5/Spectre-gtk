@@ -67,7 +67,7 @@ mod imp {
                 .build();
             obj.append(&password_label);
 
-            let hbox_top = Box::new(Orientation::Horizontal, 15);
+            let hbox_top = gtk::Box::new(Orientation::Horizontal, 15);
             obj.append(&hbox_top);
 
             let hbox_bottom = gtk::Box::new(gtk::Orientation::Horizontal, 30);

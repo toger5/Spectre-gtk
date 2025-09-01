@@ -183,7 +183,7 @@ mod imp {
         fn signals() -> &'static [Signal] {
             static SIGNALS: Lazy<Vec<Signal>> = Lazy::new(|| {
                 vec![
-                    Signal::builder("site-deleted", &[GSite::static_type().into()], <()>::static_type().into()).build(),
+                    Signal::builder("site-deleted").param_types([GSite::static_type()]).build()
                 ]
             });
             SIGNALS.as_ref()

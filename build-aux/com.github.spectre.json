@@ -1,11 +1,11 @@
 {
     "app-id" : "com.github.spectre",
     "runtime" : "org.gnome.Platform",
-    "runtime-version" : "46",
+    "runtime-version" : "48",
     "sdk" : "org.gnome.Sdk",
     "sdk-extensions" : [
         "org.freedesktop.Sdk.Extension.rust-stable",
-        "org.freedesktop.Sdk.Extension.llvm16"
+        "org.freedesktop.Sdk.Extension.llvm18"
     ],
     "command" : "spectre-gtk",
     "finish-args" : [
@@ -17,8 +17,8 @@
         "--filesystem=home"
     ],
     "build-options" : {
-        "append-path": "/usr/lib/sdk/llvm16/bin:/usr/lib/sdk/rust-stable/bin",
-        "prepend-ld-library-path": "/usr/lib/sdk/llvm12/lib",
+        "append-path": "/usr/lib/sdk/llvm18/bin:/usr/lib/sdk/rust-stable/bin",
+        "prepend-ld-library-path": "/usr/lib/sdk/llvm18/lib",
         "build-args" : [
             "--share=network"
         ],
