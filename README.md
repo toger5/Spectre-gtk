@@ -7,11 +7,10 @@ A Gtk application using Rust. The masterpassword/Spectre algorithm is added via 
  - Saving the site list for a specific user on disk is working.
  - The gtk ui got ported to gtk4. It is close to the designs.
  - Filtering of the password list is implemented.
- - Overall the app is in a usable state. One big missing feature is the option to set the password type. For now all passwords are generated with the password type: long. Short, medium, maximum, ... are not given as an option in the ui.
- - The flatpak can be build using the rust extension and the `org.gnome.Platform` SDK. Or just downloaded and installed from the github releases section.
+ - The flatpak can be built using the rust extension and the `org.gnome.Platform` SDK. Or just downloaded and installed from the github releases section.
 
 ## Requirements
-It is recommanded to build this app using flatpak builder because with flatpak builder everything listed below is already available.
+It is recommended to build this app using flatpak builder because with flatpak builder everything listed below is already available.
 
 If not using flatpak builder the following needs to be installed:
 ### GTK4
