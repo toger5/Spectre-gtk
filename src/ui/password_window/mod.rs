@@ -22,10 +22,16 @@ pub mod helper {
         T: IsA<gtk::Widget>,
     {
         widget.clipboard().set_text(text);
-        let app = widget.root().unwrap().downcast::<adw::Window>().ok().unwrap().application().unwrap();
-        let noti = gtk::gio::Notification::new("Password copied!");
-        noti.set_body(Some("It can be pasted anywhere using Ctrl+V."));
-        app.send_notification(Some("copy-notification"), &noti);
+        let root = widget.root().unwrap();
+        let window = root.downcast::<adw::Window>().ok().unwrap();
+        let app = window.application();
+        if let Some(app) = app {
+            let noti = gtk::gio::Notification::new("Password copied!");
+            noti.set_body(Some("It can be pasted anywhere using Ctrl+V."));
+            app.send_notification(Some("copy-notification"), &noti);
+        } else {
+            eprintln!("Warning: Application is not associated with the window.");
+        }
     }
 }
 
