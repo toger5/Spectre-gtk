@@ -252,7 +252,8 @@ impl PasswordSearchBox {
         let user = self_.user.clone();
 
         let create_copy_button = self_.create_copy_button.borrow().as_ref().unwrap().clone();
-        self_.site_entry.borrow().as_ref().unwrap().connect_changed(move |entry| {
+        let site_entry = self_.site_entry.borrow().as_ref().unwrap().clone();
+        site_entry.connect_changed(move |entry| {
             let self_ = imp::PasswordSearchBox::from_instance(&self_clone);
             self_.site.borrow().as_ref().unwrap().set_descriptor_name(&entry.text().to_string());
             self_clone.update_password_label();
@@ -263,6 +264,31 @@ impl PasswordSearchBox {
             }
             self_clone.emit_by_name::<()>("search-changed", &[&site_clone.borrow().as_ref().unwrap()]);
         });
+        
+        let transparent_entry = self_.transparent_entry.borrow().as_ref().unwrap().clone();
+
+        // Create a key event controller for handling tab key press
+        let key_controller = gtk::EventControllerKey::new();
+        site_entry.add_controller(key_controller.clone());
+        
+        key_controller.connect_key_pressed(move |_controller, keyval, _keycode, _state| {
+            if keyval == gtk::gdk::Key::Tab {
+                // Get the topmost site text
+                let topmost_site_text = transparent_entry.text();
+
+                // Set the text of the site_entry
+                site_entry.set_text(&topmost_site_text);
+
+                // Optionally, move the cursor to the end of the text
+                site_entry.set_position(topmost_site_text.len() as i32);
+
+                // Stop further handling of the event
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+    
+        // I want the code here 
 
         let self_clone = self.clone();
         let password_show_button = self_.password_show_button.borrow().as_ref().unwrap().clone();
