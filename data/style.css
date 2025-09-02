@@ -36,6 +36,9 @@ button.tiny:checked {
 .site-name-entry {
   font-size: 25px;
 }
+.transparent-entry {
+  background-color: transparent;
+}
 .pwd-preview {
   font-size: 35px;
   margin-bottom: 15px;
