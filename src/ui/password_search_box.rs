@@ -9,6 +9,8 @@ use std::cell::{RefCell, RefMut};
 use std::env;
 use std::rc::Rc;
 use std::str::FromStr;
+use gtk::prelude::*;
+use gtk::{Entry, Overlay, CssProvider, StyleContext, STYLE_PROVIDER_PRIORITY_APPLICATION};
 
 mod imp {
     use super::*;
@@ -20,6 +22,7 @@ mod imp {
         pub site: RefCell<Option<GSite>>,
         pub password_label: RefCell<Option<gtk::Label>>,
         pub site_entry: RefCell<Option<gtk::Entry>>,
+        pub transparent_entry: RefCell<Option<gtk::Entry>>,
         pub create_copy_button: RefCell<Option<gtk::Button>>,
         pub user: Rc<RefCell<Option<spectre::User>>>,
         pub user_key: Rc<RefCell<Option<spectre::UserKey>>>,
@@ -67,7 +70,7 @@ mod imp {
                 .build();
             obj.append(&password_label);
 
-            let hbox_top = Box::new(Orientation::Horizontal, 15);
+            let hbox_top = gtk::Box::new(Orientation::Horizontal, 15);
             obj.append(&hbox_top);
 
             let hbox_bottom = gtk::Box::new(gtk::Orientation::Horizontal, 30);
@@ -79,8 +82,24 @@ mod imp {
                 .css_classes(vec![String::from("site-name-entry")])
                 .hexpand(true)
                 .build();
-            hbox_top.append(&site_entry);
-
+            
+            let transparent_entry = gtk::Entry::builder()
+            .css_classes(vec![String::from("site-name-entry"),String::from("transparent-entry")])
+            .sensitive(false)
+            .halign(gtk::Align::Fill)
+            .valign(gtk::Align::Fill)
+            .hexpand(true)
+            .build();
+        
+            // Create the overlay and transparent entry
+            let entry_overlay = Overlay::new();
+            
+            // Add the site_entry and transparent_entry to the overlay
+            entry_overlay.set_child(Some(&site_entry));
+            entry_overlay.add_overlay(&transparent_entry);
+            
+            hbox_top.append(&entry_overlay);
+            
             let hbox_bottom_left = gtk::Box::new(gtk::Orientation::Vertical, 0);
             hbox_bottom_left.set_hexpand(true);
             hbox_bottom.append(&hbox_bottom_left);
@@ -119,7 +138,6 @@ mod imp {
                 type_combo_box.append(Some(&res_type.to_string()), &res_type.to_string());
             }
             let a_id = spectre::ResultTypeDefault.to_string();
-            // println!("{}", a_id);
             type_combo_box.set_active_id(Some(&a_id));
             hbox_bottom_left_bottom.append(&type_combo_box);
             let password_show_button = gtk::ToggleButton::with_label("Hidden");
@@ -141,6 +159,7 @@ mod imp {
             *self.hbox_top.borrow_mut() = Some(hbox_top);
             *self.hbox_bottom.borrow_mut() = Some(hbox_bottom);
             *self.site_entry.borrow_mut() = Some(site_entry);
+            *self.transparent_entry.borrow_mut() = Some(transparent_entry);
             *self.create_copy_button.borrow_mut() = Some(create_copy_button);
             *self.password_label.borrow_mut() = Some(password_label);
             *self.password_show_button.borrow_mut() = Some(password_show_button);
@@ -233,7 +252,8 @@ impl PasswordSearchBox {
         let user = self_.user.clone();
 
         let create_copy_button = self_.create_copy_button.borrow().as_ref().unwrap().clone();
-        self_.site_entry.borrow().as_ref().unwrap().connect_changed(move |entry| {
+        let site_entry = self_.site_entry.borrow().as_ref().unwrap().clone();
+        site_entry.connect_changed(move |entry| {
             let self_ = imp::PasswordSearchBox::from_instance(&self_clone);
             self_.site.borrow().as_ref().unwrap().set_descriptor_name(&entry.text().to_string());
             self_clone.update_password_label();
@@ -244,6 +264,31 @@ impl PasswordSearchBox {
             }
             self_clone.emit_by_name::<()>("search-changed", &[&site_clone.borrow().as_ref().unwrap()]);
         });
+        
+        let transparent_entry = self_.transparent_entry.borrow().as_ref().unwrap().clone();
+
+        // Create a key event controller for handling tab key press
+        let key_controller = gtk::EventControllerKey::new();
+        site_entry.add_controller(key_controller.clone());
+        
+        key_controller.connect_key_pressed(move |_controller, keyval, _keycode, _state| {
+            if keyval == gtk::gdk::Key::Tab {
+                // Get the topmost site text
+                let topmost_site_text = transparent_entry.text();
+
+                // Set the text of the site_entry
+                site_entry.set_text(&topmost_site_text);
+
+                // Optionally, move the cursor to the end of the text
+                site_entry.set_position(topmost_site_text.len() as i32);
+
+                // Stop further handling of the event
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+    
+        // I want the code here 
 
         let self_clone = self.clone();
         let password_show_button = self_.password_show_button.borrow().as_ref().unwrap().clone();
@@ -310,20 +355,14 @@ impl PasswordSearchBox {
             password_label.set_text("Hidden");
             return;
         }
-        // let site_entry = self_.site_entry.borrow().as_ref();
-        // if site_entry.unwrap().text().len() > 0{
         password_label.set_text(&self_.site.borrow().as_ref().unwrap().get_password(*self_.user_key.borrow().as_ref().unwrap()))
-        // }
-
-        // let pwd = if site_entry.text().len() > 0 {
-        //     spectre::site_result(
-        //         site_entry.text().as_str(),
-        //         *self_.user_key.borrow().as_ref().unwrap(),
-        //         password_type,
-        //         spectre::AlgorithmVersionDefault,
-        //     )
-        // } else {
-        //     String::from("")
-        // };
+    }
+    pub fn get_site_entry(&self) -> RefCell<Option<gtk::Entry>> {
+        let self_ = imp::PasswordSearchBox::from_instance(&self);
+        self_.site_entry.clone()
+    }
+    pub fn get_transparent_entry(&self) -> RefCell<Option<gtk::Entry>> {
+        let self_ = imp::PasswordSearchBox::from_instance(&self);
+        self_.transparent_entry.clone()
     }
 }

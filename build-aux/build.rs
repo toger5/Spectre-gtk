@@ -22,7 +22,8 @@ fn main() {
         .file("src/spectre/api/c/spectre-marshal-util.c")
         .file("src/spectre/api/c/spectre-marshal.c")
         .include("src/spectre/api/c")
-        .include("/opt/homebrew/include/")
+        // .include("/opt/homebrew/include/")
+        // .include("/opt/homebrew/include/")
         .warnings(false)
         .cargo_metadata(true)
         .define("SPECTRE_SODIUM", Some("1"))
@@ -37,7 +38,7 @@ fn main() {
     if current_platform::CURRENT_PLATFORM == platform::MACOS {
         println!("cargo:rustc-link-search=/opt/homebrew/lib");
         println!("cargo:rustc-link-lib=sodium");
-    }else{
+    } else {
         println!("cargo:rustc-link-search=native={}", "/app/lib/");
         println!("cargo:rustc-link-lib=sodium");
     }

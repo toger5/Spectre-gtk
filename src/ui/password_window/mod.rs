@@ -22,10 +22,16 @@ pub mod helper {
         T: IsA<gtk::Widget>,
     {
         widget.clipboard().set_text(text);
-        let app = widget.root().unwrap().downcast::<adw::Window>().ok().unwrap().application().unwrap();
-        let noti = gtk::gio::Notification::new("Password copied!");
-        noti.set_body(Some("It can be pasted anywhere using Ctrl+V."));
-        app.send_notification(Some("copy-notification"), &noti);
+        let root = widget.root().unwrap();
+        let window = root.downcast::<adw::Window>().ok().unwrap();
+        let app = window.application();
+        if let Some(app) = app {
+            let noti = gtk::gio::Notification::new("Password copied!");
+            noti.set_body(Some("It can be pasted anywhere using Ctrl+V."));
+            app.send_notification(Some("copy-notification"), &noti);
+        } else {
+            eprintln!("Warning: Application is not associated with the window.");
+        }
     }
 }
 
@@ -61,6 +67,9 @@ impl PasswordWindow {
             search_box.setup_user(user.clone(), user_key.clone());
             stack.add_named(&search_box, Some("search"));
 
+            // let search_box_overlay = PasswordSearchBox::;
+
+
             item.dynamic_cast_ref::<gtk::ListItem>().unwrap().set_child(Some(&stack));
         }});
 
@@ -84,6 +93,7 @@ impl PasswordWindow {
                 None
             });
             let self_c = self_clone.clone();
+            let search_box_clone = search_box.clone();
             search_box.connect_local("search-changed", false, move |args|{
                 let self_ = imp::PasswordWindow::from_instance(&self_c);
                 let site = args[1].get::<GSite>().unwrap();
@@ -92,7 +102,52 @@ impl PasswordWindow {
                 self_.entry_site.set_descriptor(site.descriptor());
                 let site_name = site.descriptor_name();
                 self_c.filter_site_list(&site_name);
-                println!("search-changed: {}",&site_name);
+                let site_list = self_c.get_string_list();
+                let top_search_result = site_list.get(1);
+                let overlay_site_entry_ref = search_box_clone.get_transparent_entry();
+                let overlay_site_entry_borrow = overlay_site_entry_ref.borrow();
+                let overlay_site_entry = overlay_site_entry_borrow.as_ref().unwrap();
+                let site_entry_ref = search_box_clone.get_site_entry();
+                let site_entry_borrow = site_entry_ref.borrow();
+                let site_entry = site_entry_borrow.as_ref().unwrap();
+                if site_name.len() == 0 || top_search_result.is_none() {
+                    overlay_site_entry.set_text("");
+                    overlay_site_entry.select_region(0, 0);
+                }else{
+                    let top_search_result = top_search_result.unwrap();
+                    if let Some(site_completion) = top_search_result.strip_prefix(&site_name) {
+                        overlay_site_entry.set_text(top_search_result.as_str());
+                        overlay_site_entry.select_region(site_name.len() as i32, top_search_result.len() as i32);
+                    }
+                }
+                None
+            });
+            let self_c = self_clone.clone();
+            list_box.connect_local("site-deleted", false, move |args|{
+                let self_ = imp::PasswordWindow::from_instance(&self_c);
+                let window = self_.list_view.root().unwrap().downcast::<gtk::Window>().ok().unwrap();
+                let site = args[1].get::<GSite>().unwrap();
+                let site_name = site.name().clone();
+                let user_clone = self_.user.clone();
+                let ui = self_c.clone();
+                
+                PasswordWindow::show_accept_delete_site_dialog(&window, &site.name(), move || {
+                    {
+                        let mut user_c_borrow = user_clone.borrow_mut();
+                        let user = user_c_borrow.as_mut().unwrap();
+                        
+                        // Delete the site
+                        if user.delete_site(&site_name) {
+                            // Save changes to file
+                            match spectre::marshal_write_to_file(spectre::MarshalFormat::flat, *user) {
+                                Ok(_) => println!("Successfully deleted site and saved changes"),
+                                Err(e) => println!("Error saving changes: {}", e),
+                            }
+                        }
+                    }
+                    ui.fill_site_list();
+                });
+
                 None
             });
         }));
@@ -122,10 +177,18 @@ impl PasswordWindow {
         }
     }
 
-    fn get_string_list(&self) -> gtk::StringList {
+    fn get_string_list(&self) -> Vec<String> {
         let self_ = &imp::PasswordWindow::from_instance(self);
-        let store = &self_.filter_store;
-        store.model().unwrap().downcast::<gtk::StringList>().unwrap()
+        let filter_model = &self_.filter_store;
+        let mut strings = Vec::new();
+        for i in 0..filter_model.n_items() {
+            if let Some(item) = filter_model.item(i) {
+                if let Some(g_site) = item.downcast_ref::<GSite>() {
+                    strings.push(g_site.descriptor_name());
+                }
+            }
+        }
+        strings
     }
     fn get_store(&self) -> gtk::gio::ListStore {
         let self_ = &imp::PasswordWindow::from_instance(self);
@@ -151,7 +214,7 @@ impl PasswordWindow {
                 return true;
             }
             let s = g_site.site().unwrap().get_name();
-            s.contains(&f_str)
+            s.starts_with(&f_str)
         });
     }
     pub fn activate_copy_or_create(&self, site: &GSite) {
@@ -185,9 +248,8 @@ impl PasswordWindow {
             });
         }
     }
-    // fn show_accept_new_site_dialog(){}
+    
     fn show_accept_new_site_dialog<F: Fn() + 'static>(win: &gtk::Window, site_name: &String, accepted: F) {
-        // let self_ = &imp::PasswordWindow::from_instance(self);
         let dialog = gtk::MessageDialog::new(
             Some(win),
             gtk::DialogFlags::MODAL,
@@ -206,6 +268,27 @@ impl PasswordWindow {
                 }
                 gtk::ResponseType::No => dialog.close(),
                 default => println!("Message Dialog dismissed"),
+            };
+        });
+        dialog.show();
+    }
+    fn show_accept_delete_site_dialog<F: Fn() + 'static>(win: &gtk::Window, site_name: &String, accepted: F) {
+        let dialog = gtk::MessageDialog::new(
+            Some(win),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Question,
+            gtk::ButtonsType::YesNo,
+            format!("Delete {}?", site_name).as_str()
+        );
+        dialog.set_default_response(gtk::ResponseType::No);
+        dialog.connect_response(move |dialog, response| {
+            match response {
+                gtk::ResponseType::Yes => {
+                    dialog.close();
+                    accepted();
+                }
+                gtk::ResponseType::No => dialog.close(),
+                default => println!("Delete message dismissed"),
             };
         });
         dialog.show();
@@ -235,3 +318,4 @@ impl PasswordWindow {
 
  site_list.set_model(Some(&filter));
 */
+

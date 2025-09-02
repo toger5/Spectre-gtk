@@ -86,10 +86,8 @@ impl WidgetImpl for PasswordWindow {
 impl WindowImpl for PasswordWindow {
     fn close_request(&self) -> glib::Propagation {
         println!("close-but-no-logout");
-        //     // let app = self.get_child().unwrap().root().unwrap().downcast::<gtk::Window>().ok().unwrap().application().unwrap();
-        //     // self.parent_close_request(window);
-        //     // app.quit();
-        glib::Propagation::Proceed
+        self.obj().hide();
+        glib::Propagation::Stop
     }
 }
 impl AdwWindowImpl for PasswordWindow {}

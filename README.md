@@ -7,9 +7,25 @@ A Gtk application using Rust. The masterpassword/Spectre algorithm is added via 
  - Saving the site list for a specific user on disk is working.
  - The gtk ui got ported to gtk4. It is close to the designs.
  - Filtering of the password list is implemented.
- - Overall the app is in a usable state. One big missing feature is the option to set the password type. For now all passwords are generated with the password type: long. Short, medium, maximum, ... are not given as an option in the ui.
- - The flatpak can be build using the rust extension and the `org.gnome.Platform` SDK. Or just downloaded and installed from the github releases section.
+ - The flatpak can be built using the rust extension and the `org.gnome.Platform` SDK. Or just downloaded and installed from the github releases section.
 
+## Requirements
+It is recommended to build this app using flatpak builder because with flatpak builder everything listed below is already available.
+
+If not using flatpak builder the following needs to be installed:
+### GTK4
+Install the develepment dependencies for gtk4 and the libadwaita development package.
+On fedora run:
+```
+sudo dnf install gtk4-devel
+sudo dnf install libadwaita-devel
+```
+
+### The spectre c library
+The spectre c lib is using a linked git submodules: run `git submodule update --init --recursive` to download/add the files locally.
+### Other requirements
+for Bindgen there needs to be clang and libsodium installed see: https://rust-lang.github.io/rust-bindgen/requirements.html
+When using Flatpak this should all be available
 ## Compile
 Compile with cargo `cargo build`
 For the flatpak build and installation use:
@@ -18,11 +34,6 @@ To only build the flatpak:
 `./build-aux/flatpak-build.sh`
 _To uninstall_
 `flatpak remove com.github.spectre`
-### The spectre c library
-The specter c lib is using a linked git submodules: run `git submodule update --init --recursive` to download/add the files locally.
-### Other requirements
-for Bindgen there needs to be clang and libsodium installed (and maybe llvm devel packages) see: https://rust-lang.github.io/rust-bindgen/requirements.html
-When using Flatpak this should all be available
 
 ## Screenshots
 <!-- <p align='center'>

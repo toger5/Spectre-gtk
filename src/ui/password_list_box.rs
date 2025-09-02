@@ -2,6 +2,7 @@ use crate::model::g_site::*;
 use crate::spectre;
 use adw::prelude::*;
 use adw::subclass::prelude::*;
+use glib::subclass::Signal;
 use gtk::gio;
 use gtk::glib;
 use gtk::Label;
@@ -9,6 +10,9 @@ use std::cell::{RefCell, RefMut};
 use std::env;
 use std::rc::Rc;
 mod imp {
+    use gtk::Button;
+    use once_cell::sync::Lazy;
+
     use super::*;
 
     #[derive(Debug, Default)]
@@ -25,6 +29,7 @@ mod imp {
         /// and removed in `unparent()`. Therefore, this field could be a `WeakRef<gtk::Widget>`.
         /// Using a strong reference is just a little clearer.
         pub site_label: RefCell<Option<gtk::Label>>,
+        pub delete_button: RefCell<Option<gtk::Button>>,
         pub copy_button: RefCell<Option<gtk::Button>>,
         pub password_label: RefCell<Option<gtk::Entry>>,
         password_show_button: RefCell<Option<gtk::Button>>,
@@ -128,12 +133,38 @@ mod imp {
                 let self_ = PasswordListBox::from_instance(&obj);
                 crate::ui::password_window::helper::copy_to_clipboard_with_notification(&copy_button, &self_.site.borrow().as_ref().unwrap().get_password(*self_.user_key.borrow().as_ref().unwrap()));
             }));
+
             hbox_bottom.append(&copy_button);
+
+            // Add delete button
+            let delete_button = gtk::Button::with_label("");
+            delete_button.set_halign(gtk::Align::End);
+            delete_button.set_valign(gtk::Align::Start);
+            delete_button.set_size_request(25, 25);
+            delete_button.set_icon_name("user-trash-symbolic");
+            delete_button.add_css_class("circular");
+            delete_button.add_css_class("destructive-action");
+            delete_button.set_css_classes(&["circular", "destructive-action", "floating"]);
+            delete_button.set_margin_top(5);
+            delete_button.set_margin_end(5);
+            // delete_button.set_can_target(false);
+            // delete_button.set_can_focus(false);
+            
+            delete_button.connect_clicked(glib::clone!(@weak obj => move |_| {
+                let self_ = imp::PasswordListBox::from_instance(&obj);
+                // Emit a signal to refresh the site list
+                obj.emit_by_name::<()>("site-deleted", &[&self_.site.borrow().as_ref().unwrap()]);
+                
+            }));
+            hbox_top.append(&delete_button);
+            
+            // Add UI objects to fields
             *self.password_version_button.borrow_mut() = Some(password_version_button);
             *self.password_type_button.borrow_mut() = Some(password_type_button);
             *self.hbox_top.borrow_mut() = Some(hbox_top);
             *self.hbox_bottom.borrow_mut() = Some(hbox_bottom);
             *self.site_label.borrow_mut() = Some(site_label);
+            *self.delete_button.borrow_mut() = Some(delete_button);
             *self.copy_button.borrow_mut() = Some(copy_button);
             *self.password_label.borrow_mut() = Some(password_label);
             *self.password_show_button.borrow_mut() = Some(password_show_button);
@@ -147,6 +178,15 @@ mod imp {
             if let Some(child) = self.hbox_top.borrow_mut().take() {
                 child.unparent();
             }
+        }
+
+        fn signals() -> &'static [Signal] {
+            static SIGNALS: Lazy<Vec<Signal>> = Lazy::new(|| {
+                vec![
+                    Signal::builder("site-deleted").param_types([GSite::static_type()]).build()
+                ]
+            });
+            SIGNALS.as_ref()
         }
     }
 

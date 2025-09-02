@@ -6,4 +6,6 @@ target
 .flatpak-app-dir
 repo/
 *.flatpak
+
+Cargo.lock
 TODO
